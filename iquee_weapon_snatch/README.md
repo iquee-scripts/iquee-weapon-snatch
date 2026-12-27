@@ -62,6 +62,8 @@ add_ace group.admin iquee.snatch allow
 - Launchers, miniguns, one-handed SMGs, melee and thrown weapons cannot be snatched.
 - Addon guns work through their GTA weapon group. Add them to `Config.Weapons` to choose the animation yourself.
 - The weapon moves when the animation starts, so logging out halfway does not save it.
+- While the minigame runs the victim's inventory is locked on ox_inventory, qs-inventory, qb-inventory and ps-inventory, so the weapon cannot be dropped to escape. tgiann and codem have no lock we can reach: there a dropped weapon simply cancels the snatch.
+- codem-inventory is read up to the slot set in `Config.Inventory.CodemSlots` (60). Raise it if your players have more slots.
 - On steep slopes feet can clip or float a little during the animation.
 
 ## License

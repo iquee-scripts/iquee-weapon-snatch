@@ -19,7 +19,7 @@ Snatch the weapon out of another player's hands. Free, with fully editable sourc
 
 ## Install
 
-1. Download `iquee_weapon_snatch-v1.0.0.zip` from [Releases](https://github.com/iquee-scripts/iquee-weapon-snatch/releases/latest) and unpack it.
+1. Download `iquee_weapon_snatch-v1.0.1.zip` from [Releases](https://github.com/iquee-scripts/iquee-weapon-snatch/releases/latest) and unpack it.
 2. Put the `iquee_weapon_snatch` folder in your `resources` folder. Keep the folder name.
 3. Add this to `server.cfg`, below your framework, inventory and target resource:
 
@@ -67,6 +67,8 @@ add_ace group.admin iquee.snatch allow
 - Launchers, miniguns, one-handed SMGs, melee and thrown weapons cannot be snatched.
 - Addon guns work through their GTA weapon group. Add them to `Config.Weapons` to choose the animation yourself.
 - The weapon moves when the animation starts, so logging out halfway does not save it.
+- While the minigame runs the victim's inventory is locked on ox_inventory, qs-inventory, qb-inventory and ps-inventory, so the weapon cannot be dropped to escape. tgiann and codem have no lock we can reach: there a dropped weapon simply cancels the snatch.
+- codem-inventory is read up to the slot set in `Config.Inventory.CodemSlots` (60). Raise it if your players have more slots.
 - On steep slopes feet can clip or float a little during the animation.
 
 ## Help

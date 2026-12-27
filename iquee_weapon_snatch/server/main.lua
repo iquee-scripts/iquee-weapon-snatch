@@ -107,6 +107,12 @@ local function snatch(attacker, victim, kind, hash, held)
         return notify(attacker, Locale.cancelled, 'error')
     end
 
+    -- the minigame took a few seconds: a safe zone entered meanwhile counts
+    if inSafeZone(a) or inSafeZone(v) then
+        release(attacker, victim)
+        return notify(attacker, Locale.safe_zone, 'error')
+    end
+
     local untilTime = GetGameTimer() + 5000
     busy[attacker], busy[victim] = untilTime, untilTime
     snatchId = snatchId + 1
@@ -167,8 +173,9 @@ RegisterNetEvent(EVENT .. 'request', function(victim, group)
     local kind = WeaponKind(hash, math.type(group) == 'integer' and group or nil)
     if not kind then return notify(src, Locale.not_snatchable) end
 
-    -- everything below may wait for a moment, so both players are marked busy first
-    busy[src], busy[victim] = now + 1500, now + 1500
+    -- everything below may wait for a moment (CanSnatch can ask a database), so both players are marked busy first, for longer than any wait
+    local mark = now + 5000
+    busy[src], busy[victim] = mark, mark
     local ok, may, why = pcall(ServerConfig.CanSnatch, src, victim, hash)
     if not ok then print('[iquee_weapon_snatch] ServerConfig.CanSnatch failed: ' .. tostring(may)) end
     local system, held, refused = Inv.System(), nil, nil
@@ -182,7 +189,9 @@ RegisterNetEvent(EVENT .. 'request', function(victim, group)
             held = { system = system, item = item }
         else refused = Locale.not_in_inventory end
     end
-    busy[src], busy[victim] = nil, nil
+    -- only free what this request marked: another request or the minigame may hold the player by now
+    if busy[src] == mark then busy[src] = nil end
+    if busy[victim] == mark then busy[victim] = nil end
     if not GetPlayerName(src) or not GetPlayerName(victim) then return end
     if refused then return notify(src, refused, 'error') end
 

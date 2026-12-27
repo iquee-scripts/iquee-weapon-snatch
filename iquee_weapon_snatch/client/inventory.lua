@@ -27,6 +27,10 @@ function LockInventory(owner, on)
         if not lockedByOther then LocalPlayer.state:set('invBusy', now, true) end
     elseif running('qs-inventory') then
         pcall(function() exports['qs-inventory']:setInventoryDisabled(now) end)
+    elseif running('qb-inventory') or running('ps-inventory') then
+        -- both refuse to open the inventory while this player state is set (checked on the server). A player who already has it open keeps it
+        if now then lockedByOther = LocalPlayer.state.inv_busy and true or false end
+        if not lockedByOther then LocalPlayer.state:set('inv_busy', now, true) end
     end
 end
 

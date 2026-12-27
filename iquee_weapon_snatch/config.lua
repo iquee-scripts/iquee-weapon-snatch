@@ -15,6 +15,7 @@ Config.Target = {
 -- Using another inventory? Add it in server/inventory.lua
 Config.Inventory = {
     System = 'auto',          -- 'auto', 'ox', 'qb', 'ps', 'qs', 'tgiann', 'codem', 'esx', or 'off' (animation only, nothing moves)
+    CodemSlots = 60,          -- codem-inventory only: how many slots are read. Raise it when your players have more slots than this
 }
 
 -- Shown to the victim BEFORE the animation. Hit the green zone = keep the weapon. Miss or run out of time = it gets snatched.

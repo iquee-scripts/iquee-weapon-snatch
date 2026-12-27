@@ -5,7 +5,7 @@ lua54 'yes'
 name 'iquee_weapon_snatch'
 author 'iQuee Store'
 description 'Snatch the weapon out of another player\'s hands, with synced two-person animations'
-version '1.0.0'
+version '1.0.1'
 
 dependency '/onesync'
 

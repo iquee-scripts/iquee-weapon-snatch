@@ -1,4 +1,5 @@
-local round = 0               -- number of the current snatch; anything that belongs to an older round stops by itself
+local round = 0               -- number of the snatch this player is part of; anything that belongs to an older round stops by itself
+local stopped = false         -- the resource is stopping: every scene and prop ends
 local props = {}              -- local weapon props created by this script
 local HAND = { VR = 57005, AR = 57005, AL = 18905 }   -- V = victim, A = attacker, R/L = right/left hand
 
@@ -98,11 +99,12 @@ local function attachWeapon(object, data, frame, attacker, victim, grip)
 end
 
 -- the prop follows the animation clock of whoever holds it, so it stays in hand even when both players are not perfectly in sync
-local function runWeapon(id, info, attacker, victim, attackerPhase, victimPhase)
+-- alive() tells whether this scene is still the current one for this player
+local function runWeapon(alive, info, attacker, victim, attackerPhase, victimPhase)
     local data = AnimData[info.kind]
     local object, grip = createWeapon(GetEntityCoords(victim), info.hash)
     local deadline = GetGameTimer() + 14000
-    while round == id and GetGameTimer() < deadline and DoesEntityExist(attacker) and DoesEntityExist(victim) do
+    while alive() and GetGameTimer() < deadline and DoesEntityExist(attacker) and DoesEntityExist(victim) do
         local fa, fv = attackerPhase() * (data.frames - 1), victimPhase() * (data.frames - 1)
         if object then attachWeapon(object, data, fa <= data.release and math.min(fv, data.release) or fa, attacker, victim, grip) end
         if fa >= data.frames - 1.5 then break end
@@ -111,7 +113,7 @@ local function runWeapon(id, info, attacker, victim, attackerPhase, victimPhase)
     if not object then return end
     -- keep the prop until the attacker really holds the weapon, so it never shows twice or disappears for a moment
     local keep = GetGameTimer() + (info.moved and 3500 or 1500)
-    while round == id and GetGameTimer() < keep and DoesEntityExist(attacker) do
+    while alive() and GetGameTimer() < keep and DoesEntityExist(attacker) do
         if info.moved and Hash32(GetSelectedPedWeapon(attacker)) == Hash32(info.hash) then break end
         Wait(0)
     end
@@ -176,6 +178,8 @@ end
 local function playRole(id, info, role)
     local ped, clip = PlayerPedId(), info.kind .. '_' .. role
     SetCurrentPedWeapon(ped, joaat('WEAPON_UNARMED'), true)
+    -- the item already left the victim's inventory. Inventories that do not take the weapon off the ped themselves (qs, tgiann, codem) would leave it in the weapon wheel
+    if role == 'victim' and info.moved then RemoveWeaponFromPed(ped, info.hash) end
     LockInventory('snatch', true)
     -- the scene itself moves the ped to its spot. Do not move the ped by hand here, that resets its pose
     local scene = NetworkCreateSynchronisedScene(info.x, info.y, sceneHeight(info, AnimData[info.kind]), 0.0, 0.0, info.h, 2, false, false, 1.0, 0.0, 1.0)
@@ -194,8 +198,8 @@ local function playRole(id, info, role)
     if not info.moved then return end
     if role == 'attacker' then
         TriggerServerEvent(EVENT .. 'finished')
-    elseif Hash32(GetSelectedPedWeapon(ped)) == Hash32(info.hash) then   -- the weapon is no longer theirs
-        RemoveWeaponFromPed(ped, info.hash)
+    else
+        RemoveWeaponFromPed(ped, info.hash)   -- the weapon is no longer theirs. The ped was set to unarmed above, so there is nothing to compare: just take it off
     end
 end
 
@@ -204,11 +208,16 @@ RegisterNetEvent(EVENT .. 'start', function(info)
     if a == -1 or v == -1 or not loadDict() then return end
     local attacker, victim = GetPlayerPed(a), GetPlayerPed(v)
     if attacker == 0 or victim == 0 then return end
-    round = round + 1
-    local id, me = round, PlayerId()
+    local me = PlayerId()
+    local mine = me == a or me == v
+    -- only the two players of this snatch start a new round. Someone watching from 50 m away must not cancel the scene
+    -- this player is in, nor a minigame or hold, because another pair nearby started theirs
+    if mine then round = round + 1 end
+    local id = round
+    local function alive() return not stopped and (not mine or round == id) end
     if me == a then CreateThread(function() playRole(id, info, 'attacker') end)
     elseif me == v then CreateThread(function() playRole(id, info, 'victim') end) end
-    runWeapon(id, info, attacker, victim, phaseReader(attacker, info.kind .. '_attacker'), phaseReader(victim, info.kind .. '_victim'))
+    runWeapon(alive, info, attacker, victim, phaseReader(attacker, info.kind .. '_attacker'), phaseReader(victim, info.kind .. '_victim'))
 end)
 
 ---------------------------------------------------------------- minigame
@@ -297,6 +306,7 @@ end, false)
 
 AddEventHandler('onResourceStop', function(res)
     if res ~= GetCurrentResourceName() then return end
+    stopped = true
     round = round + 1
     for object in pairs(props) do if DoesEntityExist(object) then DeleteEntity(object) end end
     RemoveAnimDict(ANIM_DICT)

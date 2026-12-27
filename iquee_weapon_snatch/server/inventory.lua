@@ -35,8 +35,16 @@ local function normalize(items)
     return result
 end
 
+-- the framework object is read once: fetching it again on every call copies the whole object between resources
+local cached = {}
+AddEventHandler('onResourceStop', function(res) if res == 'qb-core' or res == 'es_extended' then cached[res] = nil end end)
+local function frameworkObject(res, name)
+    if not cached[res] then cached[res] = call(res, name) end
+    return cached[res]
+end
+
 local function qbList(src)
-    local core = call('qb-core', 'GetCoreObject')
+    local core = frameworkObject('qb-core', 'GetCoreObject')
     local player = core and core.Functions.GetPlayer(src)
     return player and normalize(player.PlayerData.items)
 end
@@ -54,7 +62,7 @@ local function qbEquip(prefix)
     end
 end
 local function esxPlayer(src)
-    local ESX = call('es_extended', 'getSharedObject')
+    local ESX = frameworkObject('es_extended', 'getSharedObject')
     return ESX and ESX.GetPlayerFromId(src)
 end
 
@@ -84,7 +92,7 @@ local SYSTEMS = {
     { code = 'codem', res = 'codem-inventory',
         list = function(src)
             local items = {}
-            for slot = 1, 60 do
+            for slot = 1, math.floor(tonumber(Config.Inventory.CodemSlots) or 60) do
                 local item, failed = call('codem-inventory', 'GetItemBySlot', src, slot)
                 if failed == 'failed' then return end
                 items[slot] = item or nil
@@ -176,14 +184,15 @@ end
 function Inv.Held(s, src, hash)
     if s.held then
         local slot = s.held(src)
-        for _, v in ipairs(slot and list(s, src) or {}) do if v.slot == slot then return v end end
-        return
+        -- the slot must really hold the weapon the ped has in hand. If the inventory and the ped disagree, search by name below
+        for _, v in ipairs(slot and list(s, src) or {}) do if v.slot == slot and Hash32(v.name) == Hash32(hash) then return v end end
     end
     local matches = {}
     for _, v in ipairs(list(s, src) or {}) do
         if Hash32(v.name) == Hash32(hash) then matches[#matches + 1] = v end
     end
     if #matches < 2 then return matches[1] end
+    if s.held then return end   -- the inventory knows which copy is in hand and it did not match the ped: do not guess between several
     answers[src] = 'waiting'
     TriggerClientEvent(EVENT .. 'slot', src)
     local deadline = GetGameTimer() + 500
